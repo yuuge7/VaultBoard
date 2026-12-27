@@ -61,7 +61,7 @@ class KanbanCard {
         'id': id,
         'title': title,
         'description': description,
-        'createdAt': createdAt.toIso8601String(),
+        'createdAt': createdAt.toUtc().toIso8601String(),
         'priority': priority.name,
         'isDone': isDone,
       };
@@ -70,7 +70,8 @@ class KanbanCard {
         id: json['id'] as String,
         title: json['title'] as String? ?? '',
         description: json['description'] as String? ?? '',
-        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '')
+                ?.toLocal() ??
             DateTime.now(),
         priority: CardPriority.values.firstWhere(
           (p) => p.name == json['priority'],
@@ -144,7 +145,7 @@ class Board {
         'id': id,
         'name': name,
         'colorValue': colorValue,
-        'createdAt': createdAt.toIso8601String(),
+        'createdAt': createdAt.toUtc().toIso8601String(),
         'lists': lists.map((l) => l.toJson()).toList(),
       };
 
@@ -152,7 +153,8 @@ class Board {
         id: json['id'] as String,
         name: json['name'] as String? ?? 'Untitled',
         colorValue: json['colorValue'] as int? ?? 0xFF7C9AFF,
-        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '')
+                ?.toLocal() ??
             DateTime.now(),
         lists: (json['lists'] as List<dynamic>? ?? [])
             .map((l) => KanbanList.fromJson(l as Map<String, dynamic>))

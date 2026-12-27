@@ -10,7 +10,7 @@
       VaultBoard is a modern Kanban board utility for the desktop, inspired by
       Trello but built around one rule: your tasks never leave your machine.
       Boards, lists and cards are stored locally and persist across restarts,
-      with no account, no cloud and no network access.
+      with no account and no cloud.
     </p>
     <p>Features:</p>
     <ul>

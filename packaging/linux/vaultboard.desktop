@@ -8,4 +8,4 @@ Icon=vaultboard
 Terminal=false
 Categories=Office;ProjectManagement;
 Keywords=kanban;tasks;todo;board;offline;productivity;
-StartupWMClass=vaultboard
+StartupWMClass=com.example.vaultboard

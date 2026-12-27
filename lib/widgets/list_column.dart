@@ -65,11 +65,13 @@ class _ListColumnState extends ConsumerState<ListColumn> {
   }
 
   Future<void> _onMenu(String action) async {
+    // Read up front: this column may be gone by the time a dialog closes.
+    final notifier = _notifier;
     switch (action) {
       case 'left':
-        _notifier.moveListBy(widget.boardId, widget.list.id, -1);
+        notifier.moveListBy(widget.boardId, widget.list.id, -1);
       case 'right':
-        _notifier.moveListBy(widget.boardId, widget.list.id, 1);
+        notifier.moveListBy(widget.boardId, widget.list.id, 1);
       case 'rename':
         final name = await promptText(
           context,
@@ -77,10 +79,19 @@ class _ListColumnState extends ConsumerState<ListColumn> {
           initial: widget.list.title,
         );
         if (name != null) {
-          _notifier.renameList(widget.boardId, widget.list.id, name);
+          notifier.renameList(widget.boardId, widget.list.id, name);
         }
       case 'clear':
-        _notifier.clearDoneCards(widget.boardId, widget.list.id);
+        final done = widget.list.cards.where((c) => c.isDone).length;
+        final confirmed = await confirmAction(
+          context,
+          title: 'Clear done cards',
+          message:
+              'Permanently delete $done done card(s) from '
+              '"${widget.list.title}"?',
+          confirmLabel: 'Clear',
+        );
+        if (confirmed) notifier.clearDoneCards(widget.boardId, widget.list.id);
       case 'delete':
         final confirmed = await confirmAction(
           context,
@@ -88,7 +99,7 @@ class _ListColumnState extends ConsumerState<ListColumn> {
           message:
               'Delete "${widget.list.title}" and its ${widget.list.cards.length} card(s)?',
         );
-        if (confirmed) _notifier.deleteList(widget.boardId, widget.list.id);
+        if (confirmed) notifier.deleteList(widget.boardId, widget.list.id);
     }
   }
 
@@ -163,6 +174,7 @@ class _ListColumnState extends ConsumerState<ListColumn> {
     final doneCount = widget.list.cards.where((c) => c.isDone).length;
     final titleText = Text(
       widget.list.title,
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.titleSmall?.copyWith(
         fontWeight: FontWeight.w700,
@@ -189,6 +201,7 @@ class _ListColumnState extends ConsumerState<ListColumn> {
                   elevation: 8,
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
+                    constraints: const BoxConstraints(maxWidth: 284),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 9,
@@ -211,10 +224,15 @@ class _ListColumnState extends ConsumerState<ListColumn> {
                           color: VaultColors.textSecondary,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          '${widget.list.title} · ${widget.list.cards.length}',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            '${widget.list.title} · '
+                            '${widget.list.cards.length}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],

@@ -110,7 +110,7 @@ class _CardBody extends ConsumerWidget {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(9, 10, 12, 10),
+                    padding: const EdgeInsets.fromLTRB(7, 8, 12, 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -123,20 +123,23 @@ class _CardBody extends ConsumerWidget {
                               card: card,
                               enabled: !isDragPreview,
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 4),
                             Expanded(
-                              child: Text(
-                                card.title,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  decoration: card.isDone
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                  color: card.isDone
-                                      ? VaultColors.textSecondary
-                                      : VaultColors.textPrimary,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  card.title,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    decoration: card.isDone
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: card.isDone
+                                        ? VaultColors.textSecondary
+                                        : VaultColors.textPrimary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -145,7 +148,7 @@ class _CardBody extends ConsumerWidget {
                         if (card.description.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Padding(
-                            padding: const EdgeInsets.only(left: 26),
+                            padding: const EdgeInsets.only(left: 28),
                             child: Text(
                               card.description,
                               maxLines: 2,
@@ -158,7 +161,7 @@ class _CardBody extends ConsumerWidget {
                         ],
                         const SizedBox(height: 8),
                         Padding(
-                          padding: const EdgeInsets.only(left: 26),
+                          padding: const EdgeInsets.only(left: 28),
                           child: Row(
                             children: [
                               if (card.priority != CardPriority.none)
@@ -221,24 +224,28 @@ class _DoneToggle extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Tooltip(
       message: card.isDone ? 'Mark as not done' : 'Mark as done',
-      child: GestureDetector(
-        onTap: enabled
-            ? () => ref.read(boardsProvider.notifier).updateCard(
-                  boardId,
-                  listId,
-                  card.copyWith(isDone: !card.isDone),
-                )
-            : null,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Icon(
-            card.isDone
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            size: 18,
-            color: card.isDone
-                ? const Color(0xFF66BB6A)
-                : VaultColors.textSecondary,
+      child: Semantics(
+        checked: card.isDone,
+        child: InkResponse(
+          radius: 14,
+          onTap: enabled
+              ? () => ref.read(boardsProvider.notifier).updateCard(
+                    boardId,
+                    listId,
+                    card.copyWith(isDone: !card.isDone),
+                  )
+              : null,
+          child: SizedBox.square(
+            dimension: 24,
+            child: Icon(
+              card.isDone
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 18,
+              color: card.isDone
+                  ? const Color(0xFF66BB6A)
+                  : VaultColors.textSecondary,
+            ),
           ),
         ),
       ),

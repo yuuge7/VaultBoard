@@ -17,11 +17,10 @@ void main() {
 
   setUpAll(() async {
     directory = await Directory.systemTemp.createTemp('vaultboard-save-test-');
-    Hive.init(directory.path);
-    await VaultStorage.init();
+    await VaultStorage.init(directory.path);
   });
   tearDownAll(() async {
-    await Hive.close();
+    await VaultStorage.close();
     await directory.delete(recursive: true);
   });
 
@@ -156,7 +155,7 @@ void main() {
       throwsA(isA<HiveError>()),
     );
     expect(notifier.state.length, 1);
-    await VaultStorage.init();
+    await VaultStorage.init(directory.path);
   });
 
   group('native selector service with real filesystem', () {
@@ -215,6 +214,21 @@ void main() {
         );
       },
     );
+    test('export adds the extension when it was left out', () async {
+      picker.savePath = '${directory.path}/plain';
+      const snapshot = VaultSaveFile(boards: []);
+      final path = await service.exportFile(snapshot);
+      expect(path, '${picker.savePath}.vaultboard');
+      expect(await File(path!).exists(), isTrue);
+      // The dialog never offered to replace this file, so do not.
+      await expectLater(service.exportFile(snapshot), throwsFormatException);
+    });
+    test('files that are not text are reported as invalid', () async {
+      final file = File('${directory.path}/binary.vaultboard');
+      await file.writeAsBytes([0xFF, 0xFE, 0x00, 0x80]);
+      picker.selected = XFile(file.path);
+      await expectLater(service.importFile(), throwsFormatException);
+    });
     test('oversized import is rejected before reading', () async {
       final file = File('${directory.path}/oversized.vaultboard');
       final handle = await file.open(mode: FileMode.write);

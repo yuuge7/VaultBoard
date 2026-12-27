@@ -42,6 +42,7 @@ class _CardEditorDialogState extends ConsumerState<CardEditorDialog> {
   late final TextEditingController _descController;
   late CardPriority _priority;
   late bool _isDone;
+  String? _titleError;
 
   @override
   void initState() {
@@ -61,7 +62,10 @@ class _CardEditorDialogState extends ConsumerState<CardEditorDialog> {
 
   void _save() {
     final title = _titleController.text.trim();
-    if (title.isEmpty) return;
+    if (title.isEmpty) {
+      setState(() => _titleError = 'Enter a title.');
+      return;
+    }
     ref.read(boardsProvider.notifier).updateCard(
           widget.boardId,
           widget.listId,
@@ -72,6 +76,26 @@ class _CardEditorDialogState extends ConsumerState<CardEditorDialog> {
             isDone: _isDone,
           ),
         );
+    Navigator.of(context).pop();
+  }
+
+  bool get _edited =>
+      _titleController.text.trim() != widget.card.title.trim() ||
+      _descController.text.trim() != widget.card.description.trim() ||
+      _priority != widget.card.priority ||
+      _isDone != widget.card.isDone;
+
+  /// Escape and clicks outside the dialog are easy to hit by accident.
+  Future<void> _dismiss() async {
+    if (_edited) {
+      final discard = await confirmAction(
+        context,
+        title: 'Discard changes?',
+        message: 'Your edits to this card have not been saved.',
+        confirmLabel: 'Discard',
+      );
+      if (!discard || !mounted) return;
+    }
     Navigator.of(context).pop();
   }
 
@@ -94,7 +118,7 @@ class _CardEditorDialogState extends ConsumerState<CardEditorDialog> {
     final created =
         DateFormat('MMM d, yyyy · HH:mm').format(widget.card.createdAt);
 
-    return AlertDialog(
+    final dialog = AlertDialog(
       backgroundColor: VaultColors.surfaceRaised,
       title: Row(
         children: [
@@ -117,9 +141,10 @@ class _CardEditorDialogState extends ConsumerState<CardEditorDialog> {
               TextField(
                 controller: _titleController,
                 autofocus: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Title',
                   hintText: 'What needs to be done?',
+                  errorText: _titleError,
                 ),
               ),
               const SizedBox(height: 14),
@@ -184,6 +209,13 @@ class _CardEditorDialogState extends ConsumerState<CardEditorDialog> {
         ),
         FilledButton(onPressed: _save, child: const Text('Save')),
       ],
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _dismiss();
+      },
+      child: dialog,
     );
   }
 }

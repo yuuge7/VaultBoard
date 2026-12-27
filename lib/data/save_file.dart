@@ -11,6 +11,8 @@ class VaultSaveFile {
   static const format = 'vaultboard';
   static const version = 1;
   static const maxBytes = 20 * 1024 * 1024;
+  static const _invalidMessage =
+      'This file is not a valid VaultBoard save file.';
 
   final List<Board> boards;
   final String? selectedBoardId;
@@ -31,10 +33,21 @@ class VaultSaveFile {
     'boards': boards.map((board) => board.toJson()).toList(),
   });
 
+  factory VaultSaveFile.decodeBytes(List<int> bytes) {
+    if (bytes.length > maxBytes) {
+      throw const FormatException('Choose a save file smaller than 20 MB.');
+    }
+    final String contents;
+    try {
+      contents = utf8.decode(bytes);
+    } on FormatException {
+      throw const FormatException(_invalidMessage);
+    }
+    return VaultSaveFile.decode(contents);
+  }
+
   factory VaultSaveFile.decode(String contents) {
-    Never invalid() => throw const FormatException(
-      'This file is not a valid VaultBoard save file.',
-    );
+    Never invalid() => throw const FormatException(_invalidMessage);
     Map<String, dynamic> object(dynamic value) {
       if (value is! Map<String, dynamic>) invalid();
       return value;
@@ -134,18 +147,36 @@ class SaveFileService {
         'This vault exceeds the 20 MB save-file limit.',
       );
     }
+    final path = await _withExtension(location.path);
     // Write beside the destination, then rename so a failed write cannot
     // truncate an existing backup.
     final temporary = File(
-      '${location.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+      '$path.${DateTime.now().microsecondsSinceEpoch}.tmp',
     );
     try {
       await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(location.path);
+      await temporary.rename(path);
     } finally {
       if (await temporary.exists()) await temporary.delete();
     }
-    return location.path;
+    return path;
+  }
+
+  /// The native dialogs do not add an extension, and the import dialog hides
+  /// files without one.
+  Future<String> _withExtension(String path) async {
+    final lower = path.toLowerCase();
+    if (fileTypes.single.extensions!.any((e) => lower.endsWith('.$e'))) {
+      return path;
+    }
+    final named = '$path.vaultboard';
+    // The dialog only asked about replacing the name as typed.
+    if (await File(named).exists()) {
+      throw FormatException(
+        '$named already exists. Export again with a different name.',
+      );
+    }
+    return named;
   }
 
   Future<VaultSaveFile?> importFile() async {
@@ -157,7 +188,7 @@ class SaveFileService {
     if (await file.length() > VaultSaveFile.maxBytes) {
       throw const FormatException('Choose a save file smaller than 20 MB.');
     }
-    return VaultSaveFile.decode(await File(file.path).readAsString());
+    return VaultSaveFile.decodeBytes(await File(file.path).readAsBytes());
   }
 }
 

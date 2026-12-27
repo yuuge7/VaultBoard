@@ -3,27 +3,78 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 
 /// Simple one-line text prompt. Returns the trimmed text, or null if
-/// cancelled or empty.
+/// cancelled.
 Future<String?> promptText(
   BuildContext context, {
   required String title,
   String? initial,
   String hint = '',
   String confirmLabel = 'Save',
-}) async {
-  final controller = TextEditingController(text: initial);
-  final result = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _TextPromptDialog(
+    title: title,
+    initial: initial,
+    hint: hint,
+    confirmLabel: confirmLabel,
+  ),
+);
+
+class _TextPromptDialog extends StatefulWidget {
+  final String title;
+  final String? initial;
+  final String hint;
+  final String confirmLabel;
+
+  const _TextPromptDialog({
+    required this.title,
+    required this.initial,
+    required this.hint,
+    required this.confirmLabel,
+  });
+
+  @override
+  State<_TextPromptDialog> createState() => _TextPromptDialogState();
+}
+
+class _TextPromptDialogState extends State<_TextPromptDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+  final _focus = FocusNode();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = 'Enter a name.');
+      _focus.requestFocus();
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       backgroundColor: VaultColors.surfaceRaised,
-      title: Text(title),
+      title: Text(widget.title),
       content: SizedBox(
         width: 380,
         child: TextField(
-          controller: controller,
+          controller: _controller,
+          focusNode: _focus,
           autofocus: true,
-          decoration: InputDecoration(hintText: hint),
-          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            errorText: _error,
+          ),
+          onSubmitted: (_) => _submit(),
         ),
       ),
       actions: [
@@ -31,14 +82,10 @@ Future<String?> promptText(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-          child: Text(confirmLabel),
-        ),
+        FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
       ],
-    ),
-  );
-  return (result == null || result.isEmpty) ? null : result;
+    );
+  }
 }
 
 /// Destructive-action confirmation. Returns true only on explicit confirm.
@@ -52,6 +99,7 @@ Future<bool> confirmAction(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: VaultColors.surfaceRaised,
+      scrollable: true,
       title: Text(title),
       content: SizedBox(width: 380, child: Text(message)),
       actions: [
@@ -83,17 +131,24 @@ class CreateBoardDialog extends StatefulWidget {
 
 class _CreateBoardDialogState extends State<CreateBoardDialog> {
   final _controller = TextEditingController();
+  final _focus = FocusNode();
   int _colorIndex = 0;
+  String? _error;
 
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   void _submit() {
     final name = _controller.text.trim();
-    if (name.isEmpty) return;
+    if (name.isEmpty) {
+      setState(() => _error = 'Enter a name.');
+      _focus.requestFocus();
+      return;
+    }
     Navigator.of(context).pop(
       (name: name, colorValue: VaultColors.boardPalette[_colorIndex].toARGB32()),
     );
@@ -112,9 +167,12 @@ class _CreateBoardDialogState extends State<CreateBoardDialog> {
           children: [
             TextField(
               controller: _controller,
+              focusNode: _focus,
               autofocus: true,
-              decoration:
-                  const InputDecoration(hintText: 'Board name, e.g. "Q3 Launch"'),
+              decoration: InputDecoration(
+                hintText: 'Board name, e.g. "Q3 Launch"',
+                errorText: _error,
+              ),
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 18),
@@ -127,20 +185,29 @@ class _CreateBoardDialogState extends State<CreateBoardDialog> {
               spacing: 10,
               children: [
                 for (var i = 0; i < VaultColors.boardPalette.length; i++)
-                  InkWell(
-                    onTap: () => setState(() => _colorIndex = i),
-                    customBorder: const CircleBorder(),
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: VaultColors.boardPalette[i],
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _colorIndex == i
-                              ? VaultColors.textPrimary
-                              : Colors.transparent,
-                          width: 2.5,
+                  Tooltip(
+                    message: VaultColors.boardPaletteNames[i],
+                    child: Semantics(
+                      button: true,
+                      selected: _colorIndex == i,
+                      // Ink, not Container, so the focus highlight is visible.
+                      child: Ink(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: VaultColors.boardPalette[i],
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _colorIndex == i
+                                ? VaultColors.textPrimary
+                                : Colors.transparent,
+                            width: 2.5,
+                          ),
+                        ),
+                        child: InkWell(
+                          onTap: () => setState(() => _colorIndex = i),
+                          customBorder: const CircleBorder(),
+                          focusColor: Colors.black45,
                         ),
                       ),
                     ),

@@ -15,14 +15,26 @@ class VaultColors {
 
   /// Accent colors offered when creating a board.
   static const boardPalette = <Color>[
-    Color(0xFF7C9AFF), // indigo
-    Color(0xFF4DD0B1), // teal
-    Color(0xFFFFB74D), // amber
-    Color(0xFFEF7A85), // rose
-    Color(0xFFB78CFF), // violet
-    Color(0xFF64C7E8), // sky
-    Color(0xFF9CCC65), // lime
-    Color(0xFFFF8A65), // coral
+    Color(0xFF7C9AFF),
+    Color(0xFF4DD0B1),
+    Color(0xFFFFB74D),
+    Color(0xFFEF7A85),
+    Color(0xFFB78CFF),
+    Color(0xFF64C7E8),
+    Color(0xFF9CCC65),
+    Color(0xFFFF8A65),
+  ];
+
+  /// Names for [boardPalette], in the same order.
+  static const boardPaletteNames = <String>[
+    'Indigo',
+    'Teal',
+    'Amber',
+    'Rose',
+    'Violet',
+    'Sky',
+    'Lime',
+    'Coral',
   ];
 }
 

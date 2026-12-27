@@ -20,6 +20,8 @@ class SaveFileMenu extends ConsumerStatefulWidget {
 }
 
 class _SaveFileMenuState extends ConsumerState<SaveFileMenu> {
+  static const _previewLimit = 50;
+
   bool _busy = false;
 
   void _message(String message) {
@@ -68,10 +70,18 @@ class _SaveFileMenuState extends ConsumerState<SaveFileMenu> {
                       '${_count(snapshot.cardCount, 'card')}',
                     ),
                     const SizedBox(height: 16),
-                    for (final board in snapshot.boards)
+                    for (final board in snapshot.boards.take(_previewLimit))
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(board.name),
+                        child: Text(
+                          board.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    if (snapshot.boards.length > _previewLimit)
+                      Text(
+                        'and ${snapshot.boards.length - _previewLimit} more',
                       ),
                     const SizedBox(height: 10),
                     const Text(

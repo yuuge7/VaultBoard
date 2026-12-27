@@ -23,6 +23,9 @@ dependencies:
   intl: ^0.20.2
   file_selector: ^1.1.0
 
+  # Verifies downloaded updates
+  crypto: ^3.0.7
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

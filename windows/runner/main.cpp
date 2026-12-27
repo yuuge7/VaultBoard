@@ -35,8 +35,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const double scale = FlutterDesktopGetDpiForMonitor(monitor) / 96.0;
   const double width = (work_area.right - work_area.left) / scale;
   const double height = (work_area.bottom - work_area.top) / scale;
-  Win32Window::Point origin(static_cast<unsigned int>(width * 0.05),
-                           static_cast<unsigned int>(height * 0.07));
+  // The work area starts past the taskbar when that is on the left or top.
+  Win32Window::Point origin(
+      static_cast<unsigned int>(work_area.left / scale + width * 0.05),
+      static_cast<unsigned int>(work_area.top / scale + height * 0.07));
   Win32Window::Size size(static_cast<unsigned int>(width * 0.90),
                         static_cast<unsigned int>(height * 0.86));
   if (!window.Create(L"VaultBoard", origin, size)) {

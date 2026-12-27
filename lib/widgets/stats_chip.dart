@@ -13,7 +13,8 @@ class StatsChip extends ConsumerWidget {
     final stats = ref.watch(boardStatsProvider);
     if (stats.total == 0) return const SizedBox.shrink();
 
-    final percent = (stats.percent * 100).round();
+    // Rounded down so 100% always means finished.
+    final percent = stats.done * 100 ~/ stats.total;
     return Tooltip(
       message: '${stats.done} of ${stats.total} cards completed',
       child: Container(

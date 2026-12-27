@@ -6,19 +6,22 @@ import '../providers/providers.dart';
 import '../theme.dart';
 import 'dialogs.dart';
 import 'save_file_menu.dart';
+import 'update_button.dart';
 
 /// Opens the board creation dialog and selects the new board.
-Future<void> createBoardFlow(BuildContext context, WidgetRef ref) async {
+Future<void> createBoardFlow(BuildContext context) async {
+  // Not a WidgetRef: the calling widget may be gone once the dialog closes.
+  final container = ProviderScope.containerOf(context, listen: false);
   final result = await showDialog<({String name, int colorValue})>(
     context: context,
     builder: (_) => const CreateBoardDialog(),
   );
   if (result == null) return;
-  final id = ref
+  final id = container
       .read(boardsProvider.notifier)
       .addBoard(result.name, colorValue: result.colorValue);
-  ref.read(selectedBoardIdProvider.notifier).select(id);
-  ref.read(searchQueryProvider.notifier).state = '';
+  container.read(selectedBoardIdProvider.notifier).select(id);
+  container.read(searchQueryProvider.notifier).state = '';
 }
 
 /// Collapsible board switcher pinned to the left edge.
@@ -73,17 +76,18 @@ class Sidebar extends ConsumerWidget {
             ),
           ),
           const Divider(height: 1),
+          UpdateButton(collapsed: collapsed),
           SaveFileMenu(collapsed: collapsed),
           Padding(
             padding: const EdgeInsets.all(10),
             child: collapsed
                 ? IconButton.filledTonal(
                     tooltip: 'New board',
-                    onPressed: () => createBoardFlow(context, ref),
+                    onPressed: () => createBoardFlow(context),
                     icon: const Icon(Icons.add_rounded),
                   )
                 : FilledButton.tonalIcon(
-                    onPressed: () => createBoardFlow(context, ref),
+                    onPressed: () => createBoardFlow(context),
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: const Text('New board'),
                   ),
@@ -170,11 +174,51 @@ class _BoardTile extends ConsumerWidget {
     ref.read(searchQueryProvider.notifier).state = '';
   }
 
-  Future<void> _onMenu(
+  static const _menuItems = [
+    PopupMenuItem(
+      value: 'rename',
+      child: ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(Icons.edit_outlined, size: 18),
+        title: Text('Rename'),
+      ),
+    ),
+    PopupMenuItem(
+      value: 'delete',
+      child: ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(
+          Icons.delete_outline_rounded,
+          size: 18,
+          color: Color(0xFFEF5350),
+        ),
+        title: Text('Delete', style: TextStyle(color: Color(0xFFEF5350))),
+      ),
+    ),
+  ];
+
+  /// Right-click menu, the only board menu while the sidebar is compact.
+  Future<void> _showContextMenu(
     BuildContext context,
-    WidgetRef ref,
-    String action,
+    TapUpDetails details,
   ) async {
+    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        details.globalPosition & Size.zero,
+        Offset.zero & overlay.size,
+      ),
+      items: _menuItems,
+    );
+    if (action != null && context.mounted) await _onMenu(context, action);
+  }
+
+  Future<void> _onMenu(BuildContext context, String action) async {
+    // Not a WidgetRef: this tile may be gone once the dialog closes.
+    final container = ProviderScope.containerOf(context, listen: false);
     switch (action) {
       case 'rename':
         final name = await promptText(
@@ -183,7 +227,7 @@ class _BoardTile extends ConsumerWidget {
           initial: board.name,
         );
         if (name != null) {
-          ref.read(boardsProvider.notifier).renameBoard(board.id, name);
+          container.read(boardsProvider.notifier).renameBoard(board.id, name);
         }
       case 'delete':
         final confirmed = await confirmAction(
@@ -194,12 +238,14 @@ class _BoardTile extends ConsumerWidget {
               'This cannot be undone.',
         );
         if (!confirmed) return;
-        final notifier = ref.read(boardsProvider.notifier);
-        notifier.deleteBoard(board.id);
-        final remaining = ref.read(boardsProvider);
-        ref
+        final wasOpen = container.read(currentBoardProvider)?.id == board.id;
+        container.read(boardsProvider.notifier).deleteBoard(board.id);
+        if (!wasOpen) return;
+        final remaining = container.read(boardsProvider);
+        container
             .read(selectedBoardIdProvider.notifier)
             .select(remaining.isEmpty ? null : remaining.first.id);
+        container.read(searchQueryProvider.notifier).state = '';
     }
   }
 
@@ -211,28 +257,31 @@ class _BoardTile extends ConsumerWidget {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Tooltip(
-          message: board.name,
-          child: InkWell(
-            onTap: () => _select(ref),
+          message: '${board.name}\nRight-click for options',
+          child: Material(
+            color: selected
+                ? board.color.withValues(alpha: 0.16)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
-            child: Container(
-              height: 40,
-              decoration: BoxDecoration(
-                color: selected
-                    ? board.color.withValues(alpha: 0.16)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: CircleAvatar(
-                  radius: 12,
-                  backgroundColor: board.color,
-                  child: Text(
-                    board.name.isEmpty ? '?' : board.name[0].toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0D0F13),
+            child: InkWell(
+              onTap: () => _select(ref),
+              onSecondaryTapUp: (details) => _showContextMenu(context, details),
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                height: 40,
+                child: Center(
+                  child: CircleAvatar(
+                    radius: 12,
+                    backgroundColor: board.color,
+                    child: Text(
+                      board.name.isEmpty
+                          ? '?'
+                          : board.name.characters.first.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0D0F13),
+                      ),
                     ),
                   ),
                 ),
@@ -252,6 +301,7 @@ class _BoardTile extends ConsumerWidget {
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: () => _select(ref),
+          onSecondaryTapUp: (details) => _showContextMenu(context, details),
           borderRadius: BorderRadius.circular(10),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
@@ -269,6 +319,7 @@ class _BoardTile extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     board.name,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -282,34 +333,8 @@ class _BoardTile extends ConsumerWidget {
                     size: 16,
                     color: VaultColors.textSecondary,
                   ),
-                  onSelected: (action) => _onMenu(context, ref, action),
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'rename',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.edit_outlined, size: 18),
-                        title: Text('Rename'),
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                          color: Color(0xFFEF5350),
-                        ),
-                        title: Text(
-                          'Delete',
-                          style: TextStyle(color: Color(0xFFEF5350)),
-                        ),
-                      ),
-                    ),
-                  ],
+                  onSelected: (action) => _onMenu(context, action),
+                  itemBuilder: (context) => _menuItems,
                 ),
               ],
             ),

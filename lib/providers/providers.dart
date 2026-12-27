@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -9,11 +11,16 @@ const _uuid = Uuid();
 
 /// Owns the full immutable board tree and persists every mutation to Hive.
 class BoardsNotifier extends StateNotifier<List<Board>> {
-  BoardsNotifier() : super(VaultStorage.loadBoards());
+  BoardsNotifier({this.onSaveFailed}) : super(VaultStorage.loadBoards());
+
+  final void Function()? onSaveFailed;
 
   void _commit(List<Board> next) {
     state = next;
-    VaultStorage.saveBoards(next);
+    // Each save writes the full tree, so the next successful one catches up.
+    unawaited(
+      VaultStorage.saveBoards(next).catchError((_) => onSaveFailed?.call()),
+    );
   }
 
   void _updateBoard(String boardId, Board Function(Board) transform) {
@@ -101,9 +108,13 @@ class BoardsNotifier extends StateNotifier<List<Board>> {
         ],
       );
     }).toList();
-    final next = [...state, ...copies];
-    await VaultStorage.saveBoards(next);
-    state = next;
+    // Boards stay editable while this writes, so save again if they changed.
+    List<Board> current;
+    do {
+      current = state;
+      await VaultStorage.saveBoards([...current, ...copies]);
+    } while (!identical(current, state));
+    state = [...current, ...copies];
     return importedSelection ?? copies.first.id;
   }
 
@@ -245,8 +256,13 @@ class BoardsNotifier extends StateNotifier<List<Board>> {
 }
 
 final boardsProvider = StateNotifierProvider<BoardsNotifier, List<Board>>(
-  (ref) => BoardsNotifier(),
+  (ref) => BoardsNotifier(
+    onSaveFailed: () => ref.read(saveFailuresProvider.notifier).state++,
+  ),
 );
+
+/// Counts failed saves so the UI can warn about each one.
+final saveFailuresProvider = StateProvider<int>((ref) => 0);
 
 /// Remembers which board is open, restored across restarts.
 class SelectedBoardNotifier extends StateNotifier<String?> {
@@ -260,7 +276,8 @@ class SelectedBoardNotifier extends StateNotifier<String?> {
 
   void select(String? id) {
     state = id;
-    VaultStorage.saveSelectedBoardId(id);
+    // Losing this only changes which board opens first next time.
+    VaultStorage.saveSelectedBoardId(id).ignore();
   }
 }
 

@@ -31,7 +31,9 @@ command -v fpm >/dev/null 2>&1 || {
 }
 
 echo "==> Building VaultBoard $VERSION (Linux release bundle)"
-flutter build linux --release
+# Only set for published releases: it turns on the built-in update check.
+flutter build linux --release \
+  ${VAULTBOARD_TAG:+"--dart-define=VAULTBOARD_TAG=$VAULTBOARD_TAG"}
 
 BUNDLE="build/linux/x64/release/bundle"
 [ -d "$BUNDLE" ] || { echo "error: bundle not found at $BUNDLE" >&2; exit 1; }
@@ -78,16 +80,19 @@ common=(
 echo "==> Building .deb (Debian/Ubuntu)"
 fpm "${common[@]}" --output-type deb --architecture amd64 \
   --depends 'libgtk-3-0 | libgtk-3-0t64' \
+  --depends xdg-user-dirs \
   --package "$DIST/vaultboard_${VERSION}_amd64.deb" usr
 
 echo "==> Building .rpm (Fedora)"
 fpm "${common[@]}" --output-type rpm --architecture x86_64 \
   --depends gtk3 \
+  --depends xdg-user-dirs \
   --package "$DIST/vaultboard-${VERSION}-1.x86_64.rpm" usr
 
 echo "==> Building .pkg.tar.zst (Arch)"
 fpm "${common[@]}" --output-type pacman --architecture x86_64 \
   --depends gtk3 \
+  --depends xdg-user-dirs \
   --package "$DIST/vaultboard-${VERSION}-1-x86_64.pkg.tar.zst" usr
 
 echo "==> Building portable tar.gz"

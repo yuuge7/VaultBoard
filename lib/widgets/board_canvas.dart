@@ -40,18 +40,22 @@ class _BoardCanvasState extends ConsumerState<BoardCanvas> {
     super.dispose();
   }
 
+  // The notifier is read before each dialog: an import that finishes meanwhile
+  // switches boards and disposes this widget.
   Future<void> _renameBoard() async {
+    final notifier = ref.read(boardsProvider.notifier);
     final name = await promptText(
       context,
       title: 'Rename board',
       initial: widget.board.name,
     );
     if (name != null) {
-      ref.read(boardsProvider.notifier).renameBoard(widget.board.id, name);
+      notifier.renameBoard(widget.board.id, name);
     }
   }
 
   Future<void> _addList() async {
+    final notifier = ref.read(boardsProvider.notifier);
     final title = await promptText(
       context,
       title: 'New list',
@@ -59,7 +63,7 @@ class _BoardCanvasState extends ConsumerState<BoardCanvas> {
       confirmLabel: 'Add',
     );
     if (title != null) {
-      ref.read(boardsProvider.notifier).addList(widget.board.id, title);
+      notifier.addList(widget.board.id, title);
     }
   }
 
@@ -67,6 +71,9 @@ class _BoardCanvasState extends ConsumerState<BoardCanvas> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final query = ref.watch(searchQueryProvider);
+    ref.listen(searchQueryProvider, (_, next) {
+      if (_searchController.text != next) _searchController.text = next;
+    });
 
     final title = Row(
       children: [
@@ -120,10 +127,8 @@ class _BoardCanvasState extends ConsumerState<BoardCanvas> {
             : IconButton(
                 tooltip: 'Clear search',
                 icon: const Icon(Icons.close_rounded, size: 16),
-                onPressed: () {
-                  _searchController.clear();
-                  ref.read(searchQueryProvider.notifier).state = '';
-                },
+                onPressed: () =>
+                    ref.read(searchQueryProvider.notifier).state = '',
               ),
       ),
     );
